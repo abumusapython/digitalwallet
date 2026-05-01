@@ -29,9 +29,7 @@ class _BalanceGlassCardState extends State<BalanceGlassCard> {
       borderRadius: BorderRadius.circular(24),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: AnimatedContainer(
-          duration: 260.ms,
-          curve: Curves.easeOutCubic,
+        child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
@@ -74,8 +72,6 @@ class _BalanceGlassCardState extends State<BalanceGlassCard> {
                   ),
                 ),
               ),
-
-              // ✅ AnimatedSize without vsync (your Flutter supports this API)
               AnimatedSize(
                 duration: 240.ms,
                 curve: Curves.easeOutCubic,
@@ -164,13 +160,53 @@ class _BalanceGlassCardState extends State<BalanceGlassCard> {
                       final expense = walletCtrl.expenseTotal.value;
                       final limit = walletCtrl.monthlyLimit.value;
 
-                      final progress = limit <= 0
-                          ? 0.0
-                          : (expense / limit).clamp(0.0, 1.0);
+                      final safeLimit = limit <= 0 ? 1.0 : limit;
+                      final progress = (expense / safeLimit).clamp(0.0, 1.0);
+                      final over = expense > limit && limit > 0;
 
                       return Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (over)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                // ignore: deprecated_member_use
+                                color: cs.errorContainer.withValues(
+                                  alpha: 0.70,
+                                ),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: cs.error.withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.warning_rounded,
+                                    color: cs.onErrorContainer,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Budget exceeded!',
+                                      style: TextStyle(
+                                        color: cs.onErrorContainer,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ).animate().shake(
+                              duration: 420.ms,
+                              hz: 3,
+                              offset: const Offset(2, 0),
+                            ),
+
+                          if (over) const SizedBox(height: 10),
+
                           Row(
                             children: [
                               Expanded(
@@ -193,10 +229,44 @@ class _BalanceGlassCardState extends State<BalanceGlassCard> {
                             ],
                           ),
 
+                          const SizedBox(height: 12),
+
+                          //  Monthly limit ALWAYS visible
+                          Row(
+                            children: [
+                              Text(
+                                'Monthly limit',
+                                style: TextStyle(
+                                  color: cs.onSurfaceVariant,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                _money0.format(limit),
+                                style: TextStyle(
+                                  color: cs.onSurface,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 10,
+                              backgroundColor: cs.surfaceContainerHighest
+                                  .withValues(alpha: 0.55),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                progress >= 0.85 ? cs.error : cs.primary,
+                              ),
+                            ),
+                          ),
+
                           AnimatedSwitcher(
                             duration: 220.ms,
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
                             transitionBuilder: (child, anim) => SizeTransition(
                               sizeFactor: anim,
                               axisAlignment: -1,
@@ -207,54 +277,18 @@ class _BalanceGlassCardState extends State<BalanceGlassCard> {
                             ),
                             child: _expanded
                                 ? Padding(
-                                    key: const ValueKey('expanded_stats'),
-                                    padding: const EdgeInsets.only(top: 12),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Text(
-                                              'Monthly limit',
-                                              style: TextStyle(
-                                                color: cs.onSurfaceVariant,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                            const Spacer(),
-                                            Text(
-                                              _money0.format(limit),
-                                              style: TextStyle(
-                                                color: cs.onSurface,
-                                                fontWeight: FontWeight.w900,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            999,
-                                          ),
-                                          child: LinearProgressIndicator(
-                                            value: progress,
-                                            minHeight: 10,
-                                            backgroundColor: cs
-                                                .surfaceContainerHighest
-                                                .withValues(alpha: 0.55),
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                                  progress >= 0.85
-                                                      ? cs.error
-                                                      : cs.primary,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
+                                    key: const ValueKey('expanded_note'),
+                                    padding: const EdgeInsets.only(top: 10),
+                                    child: Text(
+                                      'Tip: Change limit from menu → Budget Settings',
+                                      style: TextStyle(
+                                        color: cs.onSurfaceVariant,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   )
                                 : const SizedBox(
-                                    key: ValueKey('collapsed_stats'),
+                                    key: ValueKey('collapsed_note'),
                                   ),
                           ),
                         ],

@@ -1,7 +1,8 @@
-import 'package:digitalwallet/modules/home/wallet_controller.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+import 'wallet_controller.dart';
 
 class SpendingChartCard extends StatelessWidget {
   const SpendingChartCard({super.key});
@@ -12,14 +13,13 @@ class SpendingChartCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Obx(() {
-      final values = walletCtrl.last7Expense;
+      final values = walletCtrl.chartValues;
       final labels = walletCtrl.last7Labels;
 
-      final maxY =
-          (values.isEmpty
-                  ? 100.0
-                  : (values.reduce((a, b) => a > b ? a : b) + 200))
-              .clamp(200.0, double.infinity);
+      final maxVal = values.isEmpty
+          ? 0.0
+          : values.reduce((a, b) => a > b ? a : b);
+      final maxY = (maxVal + 200).clamp(200.0, double.infinity);
 
       return Container(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
@@ -32,7 +32,7 @@ class SpendingChartCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Spending (Last 7 days)',
+              walletCtrl.chartTitle,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
@@ -99,27 +99,9 @@ class SpendingChartCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  barTouchData: BarTouchData(
-                    enabled: true,
-                    touchTooltipData: BarTouchTooltipData(
-                      getTooltipColor: (_) => cs.surface,
-                      tooltipBorder: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.25),
-                      ),
-                      getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                        return BarTooltipItem(
-                          '৳ ${rod.toY.toStringAsFixed(0)}',
-                          TextStyle(
-                            color: cs.onSurface,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                  barTouchData: BarTouchData(enabled: true),
                   barGroups: List.generate(7, (i) {
                     final y = (i < values.length) ? values[i] : 0.0;
-
                     return BarChartGroupData(
                       x: i,
                       barRods: [

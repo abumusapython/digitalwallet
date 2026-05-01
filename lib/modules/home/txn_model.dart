@@ -6,6 +6,7 @@ class TxnModel {
   final String id;
   final String title;
   final String subtitle;
+  final String category; //
   final double amount;
   final TxnType type;
 
@@ -18,6 +19,7 @@ class TxnModel {
     required this.id,
     required this.title,
     required this.subtitle,
+    required this.category,
     required this.amount,
     required this.type,
     required this.iconCodePoint,

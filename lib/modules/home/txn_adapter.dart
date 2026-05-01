@@ -22,13 +22,15 @@ class TxnAdapter extends TypeAdapter<TxnModel> {
       iconCodePoint: fields[5] as int,
       colorValue: fields[6] as int,
       createdAt: DateTime.fromMillisecondsSinceEpoch(fields[7] as int),
+
+      category: (fields[8] as String?) ?? 'General',
     );
   }
 
   @override
   void write(BinaryWriter writer, TxnModel obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(9)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -44,6 +46,8 @@ class TxnAdapter extends TypeAdapter<TxnModel> {
       ..writeByte(6)
       ..write(obj.colorValue)
       ..writeByte(7)
-      ..write(obj.createdAt.millisecondsSinceEpoch);
+      ..write(obj.createdAt.millisecondsSinceEpoch)
+      ..writeByte(8)
+      ..write(obj.category);
   }
 }

@@ -1,9 +1,10 @@
 import 'dart:math';
 import 'dart:ui';
-
+import 'package:digitalwallet/modules/home/blob_background.dart';
+import 'package:digitalwallet/modules/home/lock_controller.dart';
+import 'package:digitalwallet/modules/home/lock_screen.dart';
 import 'package:digitalwallet/modules/home/theme_controller.dart';
 import 'package:digitalwallet/modules/home/wallet_home.dart';
-import 'package:digitalwallet/modules/home/blob_background.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart' hide GetNumUtils;
@@ -34,14 +35,23 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 1800),
     )..repeat();
 
-    // Navigate after splash
     Future.delayed(const Duration(milliseconds: 1900), () {
       if (!mounted) return;
-      Get.off(
-        () => const WalletHome(),
-        transition: Transition.fade,
-        duration: const Duration(milliseconds: 450),
-      );
+      final lockCtrl = Get.find<LockController>();
+
+      if (lockCtrl.enabled.value) {
+        Get.off(
+          () => const LockScreen(),
+          transition: Transition.fade,
+          duration: const Duration(milliseconds: 420),
+        );
+      } else {
+        Get.off(
+          () => const WalletHome(),
+          transition: Transition.fade,
+          duration: const Duration(milliseconds: 420),
+        );
+      }
     });
   }
 
@@ -67,7 +77,7 @@ class _SplashScreenState extends State<SplashScreen>
             ),
           ),
 
-          // subtle gradient overlay
+          // soft overlay
           IgnorePointer(
             child: Container(
               decoration: BoxDecoration(
@@ -90,13 +100,12 @@ class _SplashScreenState extends State<SplashScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // WOW Logo + rotating ring
+                    // Floating logo + rotating ring (WOW)
                     AnimatedBuilder(
                           animation: _ringCtrl,
                           builder: (context, _) {
                             final t = _ringCtrl.value;
                             final floatY = sin(t * 2 * pi) * 8;
-
                             return Transform.translate(
                               offset: Offset(0, floatY),
                               child: _RingLogo(angle: t * 2 * pi),
@@ -112,7 +121,6 @@ class _SplashScreenState extends State<SplashScreen>
 
                     const SizedBox(height: 18),
 
-                    // Gradient title
                     ShaderMask(
                           shaderCallback: (rect) => LinearGradient(
                             colors: [cs.primary, cs.tertiary],
@@ -124,8 +132,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 ?.copyWith(
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: -0.8,
-                                  color: Colors
-                                      .white, // must be white for ShaderMask
+                                  color: Colors.white,
                                 ),
                           ),
                         )
@@ -145,7 +152,6 @@ class _SplashScreenState extends State<SplashScreen>
 
                     const SizedBox(height: 20),
 
-                    // Small “preview card” for extra wow
                     _MiniPreviewCard()
                         .animate()
                         .fadeIn(delay: 260.ms, duration: 500.ms)
@@ -153,7 +159,6 @@ class _SplashScreenState extends State<SplashScreen>
 
                     const SizedBox(height: 22),
 
-                    // Loading dots
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: const [
@@ -194,8 +199,8 @@ class _RingLogo extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return SizedBox(
-      width: 108,
-      height: 108,
+      width: 112,
+      height: 112,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -206,10 +211,10 @@ class _RingLogo extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: SweepGradient(
                   colors: [
-                    cs.primary.withValues(alpha: 0.15),
+                    cs.primary.withValues(alpha: 0.10),
                     cs.primary.withValues(alpha: 0.95),
                     cs.tertiary.withValues(alpha: 0.95),
-                    cs.primary.withValues(alpha: 0.15),
+                    cs.primary.withValues(alpha: 0.10),
                   ],
                 ),
               ),
@@ -219,11 +224,11 @@ class _RingLogo extends StatelessWidget {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
               child: Container(
-                width: 86,
-                height: 86,
+                width: 88,
+                height: 88,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: cs.surface.withValues(alpha: 0.70),
+                  color: cs.surface.withValues(alpha: 0.72),
                   border: Border.all(
                     color: cs.outlineVariant.withValues(alpha: 0.25),
                   ),
@@ -285,8 +290,8 @@ class _MiniPreviewCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   gradient: LinearGradient(
                     colors: [
-                      cs.primary.withValues(alpha: 0.90),
-                      cs.tertiary.withValues(alpha: 0.70),
+                      cs.primary.withValues(alpha: 0.92),
+                      cs.tertiary.withValues(alpha: 0.75),
                     ],
                   ),
                 ),
@@ -298,14 +303,14 @@ class _MiniPreviewCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Biometric ready',
+                      'Budget & Insights',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Your payments, beautifully organized',
+                      'Track income & expense beautifully',
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: cs.onSurfaceVariant,
                         fontWeight: FontWeight.w700,

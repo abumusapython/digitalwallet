@@ -1,14 +1,16 @@
-import 'package:get/get.dart';
-import 'package:get/get.dart' hide GetNumUtils;
 import 'dart:ui';
-import 'package:digitalwallet/modules/home/txn_model.dart';
+
+import 'package:digitalwallet/modules/home/wallet_categories.dart';
 import 'package:digitalwallet/modules/home/wallet_controller.dart';
+import 'package:digitalwallet/modules/home/txn_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:get/get.dart' hide GetNumUtils;
 
 class AddTxnSheet extends StatefulWidget {
-  const AddTxnSheet({super.key});
+  final TxnModel? existing; // edit mode
+  const AddTxnSheet({super.key, this.existing});
 
   @override
   State<AddTxnSheet> createState() => _AddTxnSheetState();
@@ -17,33 +19,39 @@ class AddTxnSheet extends StatefulWidget {
 class _AddTxnSheetState extends State<AddTxnSheet> {
   final _formKey = GlobalKey<FormState>();
 
-  final _title = TextEditingController();
-  final _subtitle = TextEditingController();
-  final _amount = TextEditingController();
+  late final TextEditingController _title;
+  late final TextEditingController _subtitle;
+  late final TextEditingController _amount;
 
-  TxnType _type = TxnType.expense;
+  late TxnType _type;
   late WalletCategory _category;
 
-  final _categories = <WalletCategory>[
-    WalletCategory('Food', Icons.restaurant_rounded, const Color(0xFFF97316)),
-    WalletCategory(
-      'Shopping',
-      Icons.shopping_bag_rounded,
-      const Color(0xFF6366F1),
-    ),
-    WalletCategory(
-      'Bills',
-      Icons.receipt_long_rounded,
-      const Color(0xFF06B6D4),
-    ),
-    WalletCategory('Transfer', Icons.send_rounded, const Color(0xFFA855F7)),
-    WalletCategory('Salary', Icons.payments_rounded, const Color(0xFF22C55E)),
-  ];
+  bool get _isEdit => widget.existing != null;
+
+  List<WalletCategory> get _currentCategories => categoriesForTxnType(_type);
 
   @override
   void initState() {
     super.initState();
-    _category = _categories.first;
+
+    final ex = widget.existing;
+
+    _title = TextEditingController(text: ex?.title ?? '');
+    _subtitle = TextEditingController(
+      text: (ex?.subtitle == '—') ? '' : (ex?.subtitle ?? ''),
+    );
+    _amount = TextEditingController(
+      text: ex != null ? ex.amount.toStringAsFixed(0) : '',
+    );
+
+    _type = ex?.type ?? TxnType.expense;
+
+    // pick category from correct list, fallback to first
+    final list = categoriesForTxnType(_type);
+    _category = list.firstWhere(
+      (c) => c.name == (ex?.category ?? 'General'),
+      orElse: () => list.first,
+    );
   }
 
   @override
@@ -52,6 +60,21 @@ class _AddTxnSheetState extends State<AddTxnSheet> {
     _subtitle.dispose();
     _amount.dispose();
     super.dispose();
+  }
+
+  void _setType(TxnType t) {
+    if (_type == t) return;
+
+    setState(() {
+      _type = t;
+
+      // if previous category not available in new type list, reset
+      final list = _currentCategories;
+      final stillExists = list.any((c) => c.name == _category.name);
+      if (!stillExists) {
+        _category = list.first;
+      }
+    });
   }
 
   @override
@@ -95,14 +118,25 @@ class _AddTxnSheetState extends State<AddTxnSheet> {
                         Row(
                           children: [
                             Text(
-                              'Add transaction',
+                              _isEdit ? 'Edit transaction' : 'Add transaction',
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.w900),
                             ),
                             const Spacer(),
-                            _TypeChips(
-                              value: _type,
-                              onChanged: (v) => setState(() => _type = v),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                ChoiceChip(
+                                  label: const Text('Expense'),
+                                  selected: _type == TxnType.expense,
+                                  onSelected: (_) => _setType(TxnType.expense),
+                                ),
+                                ChoiceChip(
+                                  label: const Text('Income'),
+                                  selected: _type == TxnType.income,
+                                  onSelected: (_) => _setType(TxnType.income),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -110,7 +144,7 @@ class _AddTxnSheetState extends State<AddTxnSheet> {
 
                         DropdownButtonFormField<WalletCategory>(
                           initialValue: _category,
-                          items: _categories
+                          items: _currentCategories
                               .map(
                                 (c) => DropdownMenuItem(
                                   value: c,
@@ -130,8 +164,10 @@ class _AddTxnSheetState extends State<AddTxnSheet> {
                               )
                               .toList(),
                           onChanged: (v) => setState(() => _category = v!),
-                          decoration: const InputDecoration(
-                            labelText: 'Category',
+                          decoration: InputDecoration(
+                            labelText: _type == TxnType.income
+                                ? 'Income category'
+                                : 'Expense category',
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -181,22 +217,37 @@ class _AddTxnSheetState extends State<AddTxnSheet> {
                           child: FilledButton.icon(
                             onPressed: () async {
                               if (!_formKey.currentState!.validate()) return;
-
                               HapticFeedback.mediumImpact();
 
-                              await walletCtrl.addTxn(
-                                title: _title.text,
-                                subtitle: _subtitle.text,
-                                amount: double.parse(_amount.text.trim()),
-                                type: _type,
-                                icon: _category.icon,
-                                color: _category.color,
-                              );
+                              final amount = double.parse(_amount.text.trim());
+
+                              if (_isEdit) {
+                                await walletCtrl.updateTxn(
+                                  id: widget.existing!.id,
+                                  title: _title.text,
+                                  subtitle: _subtitle.text,
+                                  category: _category.name,
+                                  amount: amount,
+                                  type: _type,
+                                  icon: _category.icon,
+                                  color: _category.color,
+                                );
+                              } else {
+                                await walletCtrl.addTxn(
+                                  title: _title.text,
+                                  subtitle: _subtitle.text,
+                                  category: _category.name,
+                                  amount: amount,
+                                  type: _type,
+                                  icon: _category.icon,
+                                  color: _category.color,
+                                );
+                              }
 
                               Get.back();
                               Get.showSnackbar(
                                 GetSnackBar(
-                                  message: 'Added successfully',
+                                  message: _isEdit ? 'Updated' : 'Added',
                                   duration: 900.ms,
                                   snackPosition: SnackPosition.BOTTOM,
                                   margin: const EdgeInsets.all(16),
@@ -204,10 +255,14 @@ class _AddTxnSheetState extends State<AddTxnSheet> {
                                 ),
                               );
                             },
-                            icon: const Icon(Icons.check_rounded),
-                            label: const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 12),
-                              child: Text('Add'),
+                            icon: Icon(
+                              _isEdit
+                                  ? Icons.save_rounded
+                                  : Icons.check_rounded,
+                            ),
+                            label: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Text(_isEdit ? 'Save' : 'Add'),
                             ),
                           ),
                         ),
@@ -223,49 +278,4 @@ class _AddTxnSheetState extends State<AddTxnSheet> {
         .fadeIn(duration: 220.ms)
         .slideY(begin: 0.12, curve: Curves.easeOutCubic);
   }
-}
-
-class _TypeChips extends StatelessWidget {
-  final TxnType value;
-  final ValueChanged<TxnType> onChanged;
-
-  const _TypeChips({required this.value, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
-    return Wrap(
-      spacing: 8,
-      children: [
-        ChoiceChip(
-          label: const Text('Expense'),
-          selected: value == TxnType.expense,
-          onSelected: (_) => onChanged(TxnType.expense),
-          selectedColor: cs.errorContainer.withValues(alpha: 0.7),
-          labelStyle: TextStyle(
-            fontWeight: FontWeight.w900,
-            color: cs.onSurface,
-          ),
-        ),
-        ChoiceChip(
-          label: const Text('Income'),
-          selected: value == TxnType.income,
-          onSelected: (_) => onChanged(TxnType.income),
-          selectedColor: const Color(0xFF22C55E).withValues(alpha: 0.22),
-          labelStyle: TextStyle(
-            fontWeight: FontWeight.w900,
-            color: cs.onSurface,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class WalletCategory {
-  final String name;
-  final IconData icon;
-  final Color color;
-  const WalletCategory(this.name, this.icon, this.color);
 }
