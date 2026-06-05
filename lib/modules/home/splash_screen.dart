@@ -173,7 +173,7 @@ class _SplashScreenState extends State<SplashScreen>
                     const SizedBox(height: 16),
 
                     Text(
-                      'Powered by Flutter',
+                      'Powered by MD. ABU MUSA',
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: cs.onSurfaceVariant,
                         fontWeight: FontWeight.w700,
